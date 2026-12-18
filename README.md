@@ -10,6 +10,20 @@
 
 ---
 
+## 📄 Entrega Final
+
+| Recurso | Enlace |
+|---|---|
+| Informe Final (PDF) | [docs/03 - Informe Final - Grupo 152 - Trabajo Final - TUP.pdf](docs/03%20-%20Informe%20Final%20-%20Grupo%20152%20-%20Trabajo%20Final%20-%20TUP.pdf) |
+| Video de presentación final | https://drive.google.com/file/d/1ZIY6fCzqW1s8N7bBZZyz8Ry0KjlKs3pB/view |
+| Frontend desplegado | https://meve-iota.vercel.app |
+| API desplegada | https://meve.onrender.com |
+| Esquema de la base de datos | [database/schema.md](database/schema.md) |
+| Entregas 01 y 02 | [docs/](docs/) |
+| Colecciones de Postman | [docs/api/](docs/api/) |
+
+---
+
 ## 📝 Descripción del Proyecto
 **MeVe** introduce un ecosistema O2O Commerce (Online-to-Offline) que inyecta ingeniería de software para resolver las ineficiencias críticas del comercio informal y de proximidad. El sistema erradica la fricción transaccional y la desorganización operativa de las consultas manuales repetitivas ("¿sigue disponible?", "¿qué precio tiene?") mediante un catálogo unificado y un control de inventario en tiempo real. Conecta a los vecinos con los micro-comerciantes de su zona, ofreciendo una experiencia de compra fluida que culmina en la coordinación automatizada de un retiro físico.
 
@@ -76,7 +90,7 @@ Para garantizar la viabilidad temporal del Trabajo Final, quedan excluidos los s
      MONGO_URI="tu_uri_aqui" ./mvnw spring-boot:run
      ```
 - **Alternativa para IDEs:** Si usás VS Code, levantá el proyecto desde la pestaña "Run and Debug" (esto lee el `launch.json` que inyecta el `.env`). Si usás IntelliJ IDEA, agregá la URI en el campo "Environment Variables" de tu Run Configuration.
-- **Variables de entorno de seguridad:** además de `MONGO_URI`, el backend necesita `MEVE_JWT_SECRET` (clave para firmar los tokens, mínimo 32 caracteres; cada uno usa la suya). Opcional: con `MEVE_SEED_PASSWORD` se crean al arrancar tres usuarios de prueba si no existen (`admin@meve.test`, `burger@meve.test`, `otro@meve.test`). Opcional: `MEVE_CORS_ORIGINS` con las URLs del frontend que pueden usar la API, separadas por coma (si no se define, solo se permite `http://localhost:5173`).
+- **Variables de entorno de seguridad:** además de `MONGO_URI`, el backend necesita `MEVE_JWT_SECRET` (clave para firmar los tokens, mínimo 32 caracteres; cada uno usa la suya). Opcional: con `MEVE_SEED_PASSWORD`, el `DataSeeder` crea al arrancar el usuario `admin@meve.test` (SuperAdmin) y, si la base no tiene comercios, carga los datos de demostración: 5 comercios con un vendedor cada uno (`espiga@`, `donpepe@`, `elsol@`, `dulces@` y `quebrada@meve.test`), 16 productos y 5 pedidos, uno en cada estado. La contraseña de todos es la de `MEVE_SEED_PASSWORD`. Las categorías se cargan siempre que la colección esté vacía. Opcional: `MEVE_CORS_ORIGINS` con las URLs del frontend que pueden usar la API, separadas por coma (si no se define, solo se permite `http://localhost:5173`).
 - **Prueba de Aislamiento de Datos (Multitenant):**
   1. `POST /api/auth/login` con un usuario vendedor. La colección de Postman guarda el token en `{{token}}`.
   2. `POST /api/productos` con `Authorization: Bearer <token>`: el producto se crea en el comercio del token, aunque el body indique otro.
@@ -115,6 +129,8 @@ npx newman run docs/api/meve-e2e.postman_collection.json -e docs/api/meve-produc
 ```
 
 > **Ojo:** local y producción usan la misma base de MongoDB Atlas. Cada corrida de la E2E deja datos: un pedido RETIRADO (consume 1 unidad de stock y 1 cupo de Burger Palpalá), un "Comercio de prueba moderacion" que termina SUSPENDIDO y un "Producto de prueba E2E" dado de baja. La parte de cancelación no deja cambios, porque devuelve lo que reserva.
+
+> **Datos que usa la E2E:** la colección se escribió sobre la base compartida, donde existen los usuarios `burger@meve.test` y `otro@meve.test` y el comercio Burger Palpalá. El `DataSeeder` actual no los crea, así que sobre una base nueva hay que darlos de alta antes de correr la E2E o ajustar las variables de la colección.
 
 ---
 
@@ -164,3 +180,9 @@ El cliente web se despliega importando el repositorio directamente en Vercel, ut
   - Se simula la notificación de MercadoPago: `POST /api/pedidos/webhook?pedidoId=<id o código de ticket>&data.id=<id del pago>`. Es idempotente: si el pedido ya estaba pagado o retirado lo devuelve sin cambios, y si expiró responde `409`.
 - **Webhook sin validación de firma:** el endpoint del webhook es público y no verifica la firma `x-signature` de MercadoPago, así que cualquiera que conozca el id del pedido o el código del ticket podría marcarlo como pagado. En una integración real, el backend debe validar esa firma antes de confirmar el pago.
 - **Plan gratuito de hosting:** si el backend corre en el plan gratuito de Render, el servicio se suspende tras un período sin uso y la primera petición puede demorar en responder.
+- **Reserva inicial no atómica:** las transiciones de estado del pedido (pago, retiro, cancelación y expiración) son atómicas, pero la reserva inicial de stock y cupo no: ante dos pedidos simultáneos sobre la última unidad o el último cupo podría producirse una sobreventa.
+- **Franjas sin fecha:** el cupo de una franja solo se repone si el pedido se cancela o expira; no se renueva al comenzar cada jornada.
+- **Categoría guardada por nombre:** renombrar una categoría no se propaga a los productos existentes.
+- **Accesibilidad sin auditoría formal:** los modos claro, oscuro y de alto contraste y el escalado tipográfico están implementados, pero no se verificó formalmente el nivel AA de WCAG 2.1.
+
+El detalle completo está en la sección *Limitaciones conocidas* del Informe Final.
